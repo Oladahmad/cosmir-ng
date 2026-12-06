@@ -2,14 +2,15 @@
 
 **Code-Switching-Aware Music Information Retrieval for Nigerian Multilingual Lyrics**
 
-## Current phase: conservative text preprocessing
+## Current phase: language and code-switch annotation
 
 Phase 1 established environment-backed configuration, project-owned data
 directories, operational logging and a test foundation. Phase 2 provides a
 modular metadata-only discovery workflow. Phase 3 adds captions-first,
 authorised local transcript imports and an OAuth-only official caption access
 interface. Phase 4 produces auditable, derived cleaned text records without
-modifying raw imports.
+modifying raw imports. Phase 5 adds review-required language and code-switch
+annotations from processed text.
 
 This is the starter project for building a Nigerian multilingual song discovery and lyrics research dataset. The initial collection target is 500 songs across Yoruba, English, Nigerian Pidgin, Igbo, Hausa and other Nigerian languages.
 
@@ -156,7 +157,30 @@ cues such as `[Music]`. It preserves repeated lyric lines, stanza order,
 punctuation and casing. The quality report flags empty or unusually short text
 for review; it never deletes source records or silently merges duplicates.
 
-## 7. What the discovery script collects
+## 7. Annotate language and code switching
+
+Create a restricted, machine-assisted annotation from a processed record:
+
+```powershell
+python annotation/annotate_language.py --processed data\processed\IMPORT_ID_processed.json
+```
+
+The included `heuristic_lexicon_v1` baseline uses small, inspectable lexical
+and Yoruba-diacritic evidence sets. It produces line-level and word-span
+evidence for English (`eng`), Nigerian Pidgin (`pcm`), Yoruba (`yor`), Igbo
+(`ibo`) and Hausa (`hau`), but defaults to `unknown` when evidence is weak. It
+is not a substitute for validated FastText or transformer models, and every
+output is marked `machine_generated_requires_human_review`.
+
+A code switch is counted only when high-enough-confidence lyric-line labels
+change; discovery metadata never contributes to this decision. Human review can
+create an immutable corrected result with a JSON review file:
+
+```powershell
+python annotation/apply_language_review.py --annotation data\annotations\PROCESSED_ID_language.json --review review.json
+```
+
+## 8. What the discovery script collects
 
 - YouTube video ID (a database-backed internal `song_id` is added in the database phase)
 - YouTube video ID and URL
@@ -172,7 +196,7 @@ for review; it never deletes source records or silently merges duplicates.
 
 The discovery language group is only the search category used to find the video. It is **not** a verified language label for the song. Each candidate must be screened.
 
-## 8. Suggested collection practice
+## 9. Suggested collection practice
 
 - Run a 30-video pilot before attempting the full 500.
 - Review the returned candidates and remove non-Nigerian or irrelevant videos.
@@ -182,7 +206,7 @@ The discovery language group is only the search category used to find the video.
 - Do not publish or redistribute full copyrighted lyrics unless you have permission or another valid legal basis.
 - Keep a copy of the raw API output and a log of collection dates for reproducibility.
 
-## 9. Next development stages
+## 10. Next development stages
 
 1. Candidate screening and duplicate resolution.
 2. An authorised caption import workflow.
