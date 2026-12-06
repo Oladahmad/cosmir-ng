@@ -2,13 +2,14 @@
 
 **Code-Switching-Aware Music Information Retrieval for Nigerian Multilingual Lyrics**
 
-## Current phase: authorised transcript acquisition
+## Current phase: conservative text preprocessing
 
 Phase 1 established environment-backed configuration, project-owned data
 directories, operational logging and a test foundation. Phase 2 provides a
 modular metadata-only discovery workflow. Phase 3 adds captions-first,
 authorised local transcript imports and an OAuth-only official caption access
-interface.
+interface. Phase 4 produces auditable, derived cleaned text records without
+modifying raw imports.
 
 This is the starter project for building a Nigerian multilingual song discovery and lyrics research dataset. The initial collection target is 500 songs across Yoruba, English, Nigerian Pidgin, Igbo, Hausa and other Nigerian languages.
 
@@ -140,7 +141,22 @@ caption-list and download helpers for an already-authorised OAuth client. A
 YouTube API key alone cannot authorise these calls. HTTP 401/403 is recorded as
 `access_restricted`; no fallback extraction is attempted.
 
-## 6. What the discovery script collects
+## 6. Process an authorised import
+
+Raw transcript imports remain unchanged in `data/raw/`. Create a separate,
+git-ignored processed record only after import:
+
+```powershell
+python preprocessing/process_transcript.py --manifest data\raw\transcript_imports\IMPORT_ID\manifest.json
+```
+
+Processing uses Unicode NFC, retains Yoruba diacritics and local spellings,
+removes only HTML-like caption markup, music symbols and standalone technical
+cues such as `[Music]`. It preserves repeated lyric lines, stanza order,
+punctuation and casing. The quality report flags empty or unusually short text
+for review; it never deletes source records or silently merges duplicates.
+
+## 7. What the discovery script collects
 
 - YouTube video ID (a database-backed internal `song_id` is added in the database phase)
 - YouTube video ID and URL
@@ -156,7 +172,7 @@ YouTube API key alone cannot authorise these calls. HTTP 401/403 is recorded as
 
 The discovery language group is only the search category used to find the video. It is **not** a verified language label for the song. Each candidate must be screened.
 
-## 7. Suggested collection practice
+## 8. Suggested collection practice
 
 - Run a 30-video pilot before attempting the full 500.
 - Review the returned candidates and remove non-Nigerian or irrelevant videos.
@@ -166,7 +182,7 @@ The discovery language group is only the search category used to find the video.
 - Do not publish or redistribute full copyrighted lyrics unless you have permission or another valid legal basis.
 - Keep a copy of the raw API output and a log of collection dates for reproducibility.
 
-## 8. Next development stages
+## 9. Next development stages
 
 1. Candidate screening and duplicate resolution.
 2. An authorised caption import workflow.

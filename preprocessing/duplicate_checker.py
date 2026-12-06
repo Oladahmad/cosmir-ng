@@ -65,3 +65,8 @@ def flag_potential_duplicates(records: list[dict[str, Any]]) -> list[dict[str, A
             seen_video_ids[video_id] = video_id
         reviewed.append(record)
     return reviewed
+
+
+def text_similarity(left: str, right: str) -> float:
+    """Return a review aid for cleaned text; callers must not auto-merge records."""
+    return SequenceMatcher(a=normalise_for_match(left), b=normalise_for_match(right)).ratio()
