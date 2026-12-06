@@ -2,7 +2,7 @@
 
 **Code-Switching-Aware Music Information Retrieval for Nigerian Multilingual Lyrics**
 
-## Current phase: language and code-switch annotation
+## Current phase: SQLite dataset management and export
 
 Phase 1 established environment-backed configuration, project-owned data
 directories, operational logging and a test foundation. Phase 2 provides a
@@ -10,7 +10,8 @@ modular metadata-only discovery workflow. Phase 3 adds captions-first,
 authorised local transcript imports and an OAuth-only official caption access
 interface. Phase 4 produces auditable, derived cleaned text records without
 modifying raw imports. Phase 5 adds review-required language and code-switch
-annotations from processed text.
+annotations from processed text. Phase 6 adds incremental SQLite storage and
+privacy-aware dataset exports.
 
 This is the starter project for building a Nigerian multilingual song discovery and lyrics research dataset. The initial collection target is 500 songs across Yoruba, English, Nigerian Pidgin, Igbo, Hausa and other Nigerian languages.
 
@@ -180,7 +181,32 @@ create an immutable corrected result with a JSON review file:
 python annotation/apply_language_review.py --annotation data\annotations\PROCESSED_ID_language.json --review review.json
 ```
 
-## 8. What the discovery script collects
+## 8. Synchronise the local database
+
+SQLite is local-only at `data/cosmir_ng.sqlite3` and is excluded from Git. Sync
+records in dependency order: discovery candidates, authorised transcript
+manifest, processed record, then language annotation. The operation is
+incremental and preserves prior raw collection payloads and audit logs.
+
+```powershell
+python database/sync_database.py --candidate-csv data\exports\RUN_candidates.csv
+python database/sync_database.py --transcript-manifest data\raw\transcript_imports\IMPORT_ID\manifest.json
+python database/sync_database.py --processed-record data\processed\IMPORT_ID_processed.json
+python database/sync_database.py --language-annotation data\annotations\PROCESSED_ID_language.json
+```
+
+Export the structured dataset:
+
+```powershell
+python database/export_manager.py
+```
+
+This produces CSV files, JSON, and an Excel workbook with **Song Metadata**,
+**Lyrics Records**, **Language Annotations**, **Collection Logs**, and **Data
+Quality Report** sheets. By default, lyric text is excluded. Use
+`--include-text` only for an authorised restricted local export.
+
+## 9. What the discovery script collects
 
 - YouTube video ID (a database-backed internal `song_id` is added in the database phase)
 - YouTube video ID and URL
@@ -196,7 +222,7 @@ python annotation/apply_language_review.py --annotation data\annotations\PROCESS
 
 The discovery language group is only the search category used to find the video. It is **not** a verified language label for the song. Each candidate must be screened.
 
-## 9. Suggested collection practice
+## 10. Suggested collection practice
 
 - Run a 30-video pilot before attempting the full 500.
 - Review the returned candidates and remove non-Nigerian or irrelevant videos.
@@ -206,7 +232,7 @@ The discovery language group is only the search category used to find the video.
 - Do not publish or redistribute full copyrighted lyrics unless you have permission or another valid legal basis.
 - Keep a copy of the raw API output and a log of collection dates for reproducibility.
 
-## 10. Next development stages
+## 11. Next development stages
 
 1. Candidate screening and duplicate resolution.
 2. An authorised caption import workflow.
