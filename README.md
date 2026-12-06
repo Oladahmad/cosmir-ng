@@ -2,12 +2,13 @@
 
 **Code-Switching-Aware Music Information Retrieval for Nigerian Multilingual Lyrics**
 
-## Current phase: modular YouTube discovery
+## Current phase: authorised transcript acquisition
 
 Phase 1 established environment-backed configuration, project-owned data
-directories, operational logging and a test foundation. Phase 2 now provides a
-modular, metadata-only YouTube discovery workflow with provenance and
-conservative duplicate flags.
+directories, operational logging and a test foundation. Phase 2 provides a
+modular metadata-only discovery workflow. Phase 3 adds captions-first,
+authorised local transcript imports and an OAuth-only official caption access
+interface.
 
 This is the starter project for building a Nigerian multilingual song discovery and lyrics research dataset. The initial collection target is 500 songs across Yoruba, English, Nigerian Pidgin, Igbo, Hausa and other Nigerian languages.
 
@@ -120,7 +121,26 @@ pytest
 - `preprocessing/duplicate_checker.py` flags possible title/channel duplicates for review; it never silently removes them.
 - `tests/` covers settings, query seeds, metadata extraction, duplicate flagging and discovery ordering.
 
-## 5. What the first script collects
+## 5. Import an authorised transcript
+
+The project does not download public captions using an API key or scrape
+transcripts. For creator-supplied, licensed, or otherwise authorised text,
+import a UTF-8 TXT, SRT, VTT, or CSV file:
+
+```powershell
+python collection/transcript_importer.py --file C:\authorised\song.vtt --video-id VIDEO_ID --source-type human_provided_transcript --rights-status permission_confirmed --caption-language yo
+```
+
+The importer preserves the original file, timestamps where provided, SHA-256
+fingerprint, source type, rights status and import time in git-ignored
+`data/raw/transcript_imports/`. It does not print lyric text or publish it.
+
+For creator-owned videos, `collection/caption_collector.py` provides official
+caption-list and download helpers for an already-authorised OAuth client. A
+YouTube API key alone cannot authorise these calls. HTTP 401/403 is recorded as
+`access_restricted`; no fallback extraction is attempted.
+
+## 6. What the discovery script collects
 
 - YouTube video ID (a database-backed internal `song_id` is added in the database phase)
 - YouTube video ID and URL
@@ -136,7 +156,7 @@ pytest
 
 The discovery language group is only the search category used to find the video. It is **not** a verified language label for the song. Each candidate must be screened.
 
-## 6. Suggested collection practice
+## 7. Suggested collection practice
 
 - Run a 30-video pilot before attempting the full 500.
 - Review the returned candidates and remove non-Nigerian or irrelevant videos.
@@ -146,7 +166,7 @@ The discovery language group is only the search category used to find the video.
 - Do not publish or redistribute full copyrighted lyrics unless you have permission or another valid legal basis.
 - Keep a copy of the raw API output and a log of collection dates for reproducibility.
 
-## 7. Next development stages
+## 8. Next development stages
 
 1. Candidate screening and duplicate resolution.
 2. An authorised caption import workflow.
