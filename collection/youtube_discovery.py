@@ -1,320 +1,97 @@
-"""
-CoSMIR-NG Stage 1: YouTube song discovery and metadata collection.
+"""Discover Nigerian music-video candidates through the official YouTube API.
 
-This script:
-1. Searches YouTube for Nigerian songs using language-oriented search queries.
-2. Collects public video metadata.
-3. Checks YouTube's caption-availability flag.
-4. Saves candidate records to CSV and Excel for manual screening.
-
-Important:
-- This script does NOT download caption text.
-- The YouTube Data API's captions download endpoint is restricted and requires
-  suitable authorisation for the video. A public video URL or API key alone
-  does not grant permission to download its captions.
+This command only collects public metadata and checks YouTube's caption flag.
+It does not download caption tracks or lyrics.
 """
 
 from __future__ import annotations
 
 import argparse
-import os
-import re
 import sys
-import time
-from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
 
-import pandas as pd
-from dotenv import load_dotenv
-from googleapiclient.discovery import build
-from googleapiclient.errors import HttpError
+if __package__ in {None, ""}:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
-OUTPUT_DIR = PROJECT_ROOT / "data" / "exports"
-
-# Search queries are discovery seeds, not confirmed language labels.
-SEARCH_QUERIES = {
-    "Yoruba": [
-        "Nigerian Yoruba song official video lyrics",
-        "Yoruba music Nigeria official song",
-    ],
-    "English": [
-        "Nigerian music English lyrics official video",
-        "Nigerian English song official music video",
-    ],
-    "Nigerian Pidgin": [
-        "Nigerian pidgin song official lyrics",
-        "Naija pidgin music official video",
-    ],
-    "Igbo": [
-        "Igbo Nigerian song official lyrics",
-        "Igbo music official video Nigeria",
-    ],
-    "Hausa": [
-        "Hausa Nigerian song official lyrics",
-        "Hausa music official video Nigeria",
-    ],
-    "Other Nigerian languages": [
-        "Nigerian indigenous language song official video",
-        "Edo Tiv Efik Urhobo Nupe Nigerian music",
-    ],
-}
-
-COLUMNS = [
-    "song_id",
-    "video_id",
-    "video_title",
-    "artist_or_channel",
-    "published_at",
-    "description",
-    "duration",
-    "video_url",
-    "thumbnail_url",
-    "view_count",
-    "caption_available",
-    "discovery_language_group",
-    "search_query",
-    "collection_timestamp_utc",
-    "lyrics_text",
-    "caption_language",
-    "caption_source",
-    "dominant_language",
-    "languages_present",
-    "is_code_switched",
-    "language_sequence",
-    "switch_count",
-    "verification_status",
-    "rights_status",
-]
+from collection.candidate_exporter import export_candidates
+from collection.collection_manager import discover_candidates, save_raw_payload
+from collection.youtube_api import make_youtube_client
+from config.logging_config import configure_logging
+from config.search_queries import SEARCH_QUERIES
+from config.settings import ensure_project_directories, load_settings
 
 
-def safe_text(value: Any) -> str:
-    """Convert optional API fields to clean strings."""
-    if value is None:
-        return ""
-    return re.sub(r"\s+", " ", str(value)).strip()
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description="Discover Nigerian music-video candidates for CoSMIR-NG.")
+    parser.add_argument("--target", type=int, default=500, help="Maximum unique candidates to collect (default: 500).")
+    parser.add_argument("--max-pages", type=int, default=2, help="Maximum search pages for each query (1-5; default: 2).")
+    parser.add_argument("--page-size", type=int, default=50, help="Search results per page (1-50; default: 50).")
+    parser.add_argument("--region", help="Two-letter YouTube region code (defaults to YOUTUBE_REGION_CODE or NG).")
+    parser.add_argument("--group", action="append", choices=tuple(SEARCH_QUERIES), help="Restrict discovery to a language group; repeatable.")
+    parser.add_argument("--captions-only", action="store_true", help="Ask YouTube Search to return only caption-marked videos.")
+    parser.add_argument("--no-save-raw", action="store_true", help="Do not save raw public API responses to data/raw for this run.")
+    parser.add_argument("--dry-run", action="store_true", help="Show planned groups without using the API or requiring a key.")
+    return parser
 
 
-def make_youtube_client(api_key: str):
-    return build("youtube", "v3", developerKey=api_key)
+def _selected_queries(groups: list[str] | None) -> dict[str, tuple[str, ...]]:
+    return {group: SEARCH_QUERIES[group] for group in (groups or list(SEARCH_QUERIES))}
 
 
-def search_videos(
-    youtube,
-    query: str,
-    max_pages: int,
-    region_code: str = "NG",
-) -> list[dict[str, Any]]:
-    """Search up to max_pages * 50 video results for one query."""
-    results: list[dict[str, Any]] = []
-    page_token = None
-
-    for _ in range(max_pages):
-        request = youtube.search().list(
-            part="snippet",
-            q=query,
-            type="video",
-            maxResults=50,
-            regionCode=region_code,
-            videoCaption="closedCaption",
-            safeSearch="moderate",
-            pageToken=page_token,
-        )
-        response = request.execute()
-        results.extend(response.get("items", []))
-        page_token = response.get("nextPageToken")
-        if not page_token:
-            break
-        time.sleep(0.15)
-
-    return results
-
-
-def get_video_details(youtube, video_ids: list[str]) -> dict[str, dict[str, Any]]:
-    """Fetch video details in batches of up to 50 IDs."""
-    details: dict[str, dict[str, Any]] = {}
-
-    for start in range(0, len(video_ids), 50):
-        batch = video_ids[start : start + 50]
-        response = youtube.videos().list(
-            part="snippet,contentDetails,statistics",
-            id=",".join(batch),
-        ).execute()
-
-        for item in response.get("items", []):
-            details[item["id"]] = item
-
-    return details
-
-
-def collect_candidates(
-    youtube,
-    target: int,
-    max_pages: int,
-) -> pd.DataFrame:
-    discovered: dict[str, dict[str, Any]] = {}
-    collection_time = datetime.now(timezone.utc).isoformat()
-
-    for language_group, queries in SEARCH_QUERIES.items():
-        for query in queries:
-            if len(discovered) >= target:
-                break
-
-            print(f"[SEARCH] {language_group}: {query}")
-            try:
-                items = search_videos(youtube, query, max_pages=max_pages)
-            except HttpError as exc:
-                print(f"[WARNING] YouTube API error for query {query!r}: {exc}")
-                continue
-
-            for item in items:
-                video_id = item.get("id", {}).get("videoId")
-                if not video_id or video_id in discovered:
-                    continue
-
-                snippet = item.get("snippet", {})
-                discovered[video_id] = {
-                    "video_id": video_id,
-                    "video_title": safe_text(snippet.get("title")),
-                    "artist_or_channel": safe_text(snippet.get("channelTitle")),
-                    "published_at": safe_text(snippet.get("publishedAt")),
-                    "description": safe_text(snippet.get("description")),
-                    "thumbnail_url": (
-                        snippet.get("thumbnails", {})
-                        .get("high", {})
-                        .get("url", "")
-                    ),
-                    "video_url": f"https://www.youtube.com/watch?v={video_id}",
-                    "discovery_language_group": language_group,
-                    "search_query": query,
-                    "collection_timestamp_utc": collection_time,
-                }
-
-            print(f"       Unique candidates collected: {len(discovered)}")
-            if len(discovered) >= target:
-                break
-
-    if not discovered:
-        return pd.DataFrame(columns=COLUMNS)
-
-    video_ids = list(discovered.keys())[:target]
-    details = get_video_details(youtube, video_ids)
-
-    rows = []
-    for index, video_id in enumerate(video_ids, start=1):
-        record = discovered[video_id]
-        detail = details.get(video_id, {})
-        snippet = detail.get("snippet", {})
-        content = detail.get("contentDetails", {})
-        stats = detail.get("statistics", {})
-
-        # The search filter returns captioned candidates. The videos.list
-        # contentDetails.caption value is retained as a second availability check.
-        caption_flag = content.get("caption", "")
-        record.update(
-            {
-                "song_id": f"CSMIR-{index:04d}",
-                "duration": content.get("duration", ""),
-                "view_count": stats.get("viewCount", ""),
-                "caption_available": (
-                    str(caption_flag).lower() == "true"
-                    if caption_flag != ""
-                    else True
-                ),
-                "lyrics_text": "",
-                "caption_language": "",
-                "caption_source": "",
-                "dominant_language": "",
-                "languages_present": "",
-                "is_code_switched": "",
-                "language_sequence": "",
-                "switch_count": "",
-                "verification_status": "pending_manual_screening",
-                "rights_status": "not_assessed",
-            }
-        )
-        rows.append(record)
-
-    frame = pd.DataFrame(rows)
-    for column in COLUMNS:
-        if column not in frame.columns:
-            frame[column] = ""
-    return frame[COLUMNS]
-
-
-def main():
-    load_dotenv(PROJECT_ROOT / ".env")
-    parser = argparse.ArgumentParser(
-        description="Discover Nigerian music videos with captions for CoSMIR-NG."
-    )
-    parser.add_argument("--target", type=int, default=500,
-                        help="Maximum unique video candidates to collect (default: 500).")
-    parser.add_argument("--max-pages", type=int, default=2,
-                        help="Maximum search pages per query, 1-2 recommended.")
-    parser.add_argument("--region", default="NG",
-                        help="YouTube region code (default: NG).")
+def main() -> int:
+    parser = build_parser()
     args = parser.parse_args()
-
     if args.target < 1:
         parser.error("--target must be at least 1.")
     if not 1 <= args.max_pages <= 5:
         parser.error("--max-pages must be between 1 and 5.")
+    if not 1 <= args.page_size <= 50:
+        parser.error("--page-size must be between 1 and 50.")
 
-    api_key = os.getenv("YOUTUBE_API_KEY")
-    if not api_key or api_key == "PASTE_YOUR_API_KEY_HERE":
-        print(
-            "ERROR: Set YOUTUBE_API_KEY in the project .env file. "
-            "See README.md for setup instructions.",
-            file=sys.stderr,
-        )
-        sys.exit(1)
-
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    settings = load_settings()
+    ensure_project_directories(settings)
+    logger = configure_logging(settings.logs_dir, settings.log_level)
+    queries = _selected_queries(args.group)
+    if args.dry_run:
+        for group, seeds in queries.items():
+            print(f"{group}: {len(seeds)} configured discovery queries")
+        print("Dry run complete. No API request or transcript acquisition was performed.")
+        return 0
 
     try:
-        youtube = make_youtube_client(api_key)
-        df = collect_candidates(
-            youtube,
-            target=args.target,
-            max_pages=args.max_pages,
-        )
-    except HttpError as exc:
-        print(f"YouTube API request failed: {exc}", file=sys.stderr)
-        sys.exit(1)
+        api_key = settings.validate_youtube_api_key()
+    except ValueError as error:
+        parser.error(str(error))
+    region = (args.region or settings.region_code).upper()
+    if len(region) != 2 or not region.isalpha():
+        parser.error("--region must be a two-letter ISO 3166-1 code.")
 
-    if df.empty:
-        print("No candidates were returned. Check the API key, quota and queries.")
-        sys.exit(0)
+    run = discover_candidates(
+        youtube=make_youtube_client(api_key), queries=queries, target=args.target,
+        region_code=region, max_pages=args.max_pages, page_size=args.page_size,
+        captions_only=args.captions_only, logger=logger,
+    )
+    if not run.records:
+        logger.warning("No candidates returned. failed_queries=%s", len(run.failed_queries))
+        return 0
 
-    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    csv_path = OUTPUT_DIR / f"youtube_candidates_{timestamp}.csv"
-    xlsx_path = OUTPUT_DIR / f"youtube_candidates_{timestamp}.xlsx"
-
-    df.to_csv(csv_path, index=False, encoding="utf-8-sig")
-    with pd.ExcelWriter(xlsx_path, engine="openpyxl") as writer:
-        df.to_excel(writer, sheet_name="Song_Candidates", index=False)
-        worksheet = writer.sheets["Song_Candidates"]
-        worksheet.freeze_panes = "A2"
-        worksheet.auto_filter.ref = worksheet.dimensions
-        for column_cells in worksheet.columns:
-            max_length = max(
-                (len(str(cell.value or "")) for cell in column_cells[:100]),
-                default=12,
-            )
-            worksheet.column_dimensions[column_cells[0].column_letter].width = min(
-                max(max_length + 2, 12), 45
-            )
-
-    print("\nCOLLECTION COMPLETE")
-    print(f"Unique candidate videos: {len(df)}")
-    print(f"Caption-available candidates: {int(df['caption_available'].sum())}")
+    raw_file = None if args.no_save_raw else save_raw_payload(run, settings.raw_dir)
+    for record in run.records:
+        record["raw_response_file"] = str(raw_file.relative_to(settings.project_root)) if raw_file else None
+    csv_path, excel_path = export_candidates(run.records, settings.exports_dir, run.run_id)
+    captioned = sum(record["caption_available"] is True for record in run.records)
+    unavailable = sum(record["caption_available"] is False for record in run.records)
+    logger.info(
+        "Discovery complete run_id=%s candidates=%s captions_true=%s captions_false=%s captions_unknown=%s",
+        run.run_id, len(run.records), captioned, unavailable, len(run.records) - captioned - unavailable,
+    )
     print(f"CSV saved to: {csv_path}")
-    print(f"Excel saved to: {xlsx_path}")
-    print("\nNext step: manually screen candidates and confirm that each is a Nigerian song")
-    print("and that its caption track is suitable and authorised for research use.")
+    print(f"Excel saved to: {excel_path}")
+    if raw_file:
+        print(f"Raw API responses saved to: {raw_file}")
+    print("Caption availability is not caption access permission. No caption text was downloaded.")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

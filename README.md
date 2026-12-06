@@ -2,18 +2,22 @@
 
 **Code-Switching-Aware Music Information Retrieval for Nigerian Multilingual Lyrics**
 
-## Current phase: foundation and YouTube discovery
+## Current phase: modular YouTube discovery
 
-Phase 1 establishes environment-backed configuration, project-owned data
-directories, operational logging and a test foundation. The existing discovery
-script remains available while the collection workflow is modularised in Phase
-2.
+Phase 1 established environment-backed configuration, project-owned data
+directories, operational logging and a test foundation. Phase 2 now provides a
+modular, metadata-only YouTube discovery workflow with provenance and
+conservative duplicate flags.
 
 This is the starter project for building a Nigerian multilingual song discovery and lyrics research dataset. The initial collection target is 500 songs across Yoruba, English, Nigerian Pidgin, Igbo, Hausa and other Nigerian languages.
 
 ## Stage 1: YouTube discovery
 
-The first script searches YouTube for Nigerian music videos and collects public metadata. It filters discovery results to videos that YouTube marks as having captions, then records metadata and a caption-availability field in CSV and Excel files.
+The discovery command searches YouTube for Nigerian music videos and collects
+public metadata. By default it keeps candidates regardless of the caption flag,
+then records `true`, `false`, or unknown caption availability after the video
+details check. Use `--captions-only` only when you deliberately want YouTube's
+caption-marked search filter.
 
 **Important limitation:** this script does not download caption text. YouTube's official captions download endpoint is not a general public transcript service. It requires suitable authorisation for the video. A public video URL or API key alone does not grant permission to download its captions. Use caption text only where you have the required access and rights.
 
@@ -89,32 +93,46 @@ For a small test first:
 python collection/youtube_discovery.py --target 30 --max-pages 1
 ```
 
+Preview the configured discovery groups without using the API or requiring a
+key:
+
+```powershell
+python collection/youtube_discovery.py --dry-run
+```
+
 The script saves timestamped CSV and Excel files inside `data/exports/`.
 
-Run the Phase 1 tests:
+Run the test suite:
 
 ```powershell
 pytest
 ```
 
-## Phase 1 layout
+## Phase 1 and 2 layout
 
 - `config/settings.py` loads local configuration and creates only project-owned data directories.
 - `config/logging_config.py` configures an operational log at `data/logs/cosmir_ng.log`.
 - `config/search_queries.py` centralises discovery seeds. These labels are discovery aids, never verified language labels.
-- `tests/` covers configuration and seed-query invariants.
+- `collection/youtube_api.py` is a bounded-retry wrapper for the official public metadata API only.
+- `collection/metadata_extractor.py` builds schema-complete records without inventing unavailable fields.
+- `collection/collection_manager.py` rotates discovery across language groups and preserves raw API provenance locally.
+- `collection/candidate_exporter.py` produces timestamped CSV/XLSX candidate exports without overwriting prior runs.
+- `preprocessing/duplicate_checker.py` flags possible title/channel duplicates for review; it never silently removes them.
+- `tests/` covers settings, query seeds, metadata extraction, duplicate flagging and discovery ordering.
 
 ## 5. What the first script collects
 
-- Internal song ID
+- YouTube video ID (a database-backed internal `song_id` is added in the database phase)
 - YouTube video ID and URL
 - Video title and channel name
 - Publication date and description
 - Duration and view count, where returned
 - Thumbnail URL
 - Search query and discovery language group
-- Caption availability flag
+- Caption availability as verified by `videos.list`; absent API values remain unknown rather than being treated as available
 - Empty fields reserved for lyrics, caption language, language labels, code-switching annotations, verification and rights status
+- JSON discovery provenance identifying every matched search route
+- Conservative possible-duplicate flags for manual review
 
 The discovery language group is only the search category used to find the video. It is **not** a verified language label for the song. Each candidate must be screened.
 
