@@ -1,0 +1,16 @@
+.env
+.venv/
+__pycache__/
+*.pyc
+data/raw/*
+data/exports/*
+data/processed/*
+data/annotations/*
+data/logs/*
+data/*.sqlite3
+!data/raw/.gitkeep
+!data/processed/.gitkeep
+!data/annotations/.gitkeep
+!data/exports/.gitkeep
+!data/raw/.gitkeep
+!data/exports/.gitkeep
