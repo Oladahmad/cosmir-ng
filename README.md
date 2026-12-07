@@ -112,6 +112,12 @@ Run the test suite:
 pytest
 ```
 
+The regression suite covers missing-caption handling, malformed timed
+transcripts, duplicate flags, interrupted/resumed candidate imports,
+mixed-language code-switch annotations, immutable human corrections, and
+privacy-safe exports. It uses temporary fixtures only and never contacts
+YouTube or prints stored lyrics.
+
 ## Phase 1 and 2 layout
 
 - `config/settings.py` loads local configuration and creates only project-owned data directories.
