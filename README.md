@@ -2,6 +2,13 @@
 
 **Code-Switching-Aware Music Information Retrieval for Nigerian Multilingual Lyrics**
 
+## Documentation
+
+- [Architecture](docs/architecture.md)
+- [Data dictionary](docs/data_dictionary.md)
+- [Collection runbook: start to finish](docs/collection_runbook.md)
+- [Reproducibility and research limits](docs/reproducibility.md)
+
 ## Current phase: SQLite dataset management and export
 
 Phase 1 established environment-backed configuration, project-owned data
