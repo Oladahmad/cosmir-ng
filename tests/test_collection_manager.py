@@ -53,3 +53,18 @@ def test_discovery_rotates_across_groups_and_retains_provenance() -> None:
 
     assert [record["video_id"] for record in run.records] == ["yoruba-1", "igbo-1"]
     assert run.records[0]["discovery_provenance"] == [{"language_group": "Yoruba", "query": "yoruba song"}]
+
+
+def test_discovery_reserves_target_capacity_across_groups() -> None:
+    run = discover_candidates(
+        youtube=_YouTube(),
+        queries={"Yoruba": ("yoruba song",), "Igbo": ("igbo song",)},
+        target=2,
+        region_code="NG",
+        max_pages=1,
+        page_size=50,
+        captions_only=True,
+        logger=logging.getLogger("test.collection"),
+    )
+
+    assert [record["discovery_language_group"] for record in run.records] == ["Yoruba", "Igbo"]

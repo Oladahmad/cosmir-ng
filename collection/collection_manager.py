@@ -49,10 +49,23 @@ def discover_candidates(
     raw_searches: list[dict[str, Any]] = []
     failed_queries: list[str] = []
     query_rounds = max((len(group_queries) for group_queries in queries.values()), default=0)
+    group_names = tuple(queries)
+    base_limit, remainder = divmod(target, len(group_names)) if group_names else (0, 0)
+    # Reserve an initial share for every discovery group. This reduces discovery
+    # bias while retaining search labels as provenance rather than language truth.
+    group_limits = {
+        group: base_limit + (1 if index < remainder else 0)
+        for index, group in enumerate(group_names)
+    }
+    group_counts = {group: 0 for group in group_names}
 
     for round_index in range(query_rounds):
         for language_group, group_queries in queries.items():
-            if len(discovered) >= target or round_index >= len(group_queries):
+            if (
+                len(discovered) >= target
+                or group_counts[language_group] >= group_limits[language_group]
+                or round_index >= len(group_queries)
+            ):
                 continue
             query = group_queries[round_index]
             logger.info("Searching group=%s query=%s", language_group, query)
@@ -71,9 +84,10 @@ def discover_candidates(
                     continue
                 path = {"language_group": language_group, "query": query}
                 if video_id not in discovered:
-                    if len(discovered) >= target:
+                    if len(discovered) >= target or group_counts[language_group] >= group_limits[language_group]:
                         break
                     discovered[video_id] = {"search_item": item, "paths": [path]}
+                    group_counts[language_group] += 1
                 elif path not in discovered[video_id]["paths"]:
                     discovered[video_id]["paths"].append(path)
 

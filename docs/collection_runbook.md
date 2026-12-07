@@ -49,6 +49,10 @@ Start small so search quality, quota use and manual screening are understood.
 python collection/youtube_discovery.py --target 30 --max-pages 1 --captions-only
 ```
 
+The collector reserves an initial share of the target across the selected
+discovery groups. These groups improve discovery coverage only; they do not
+verify the language of returned songs.
+
 Use `--captions-only` for a captions-first pilot. Omitting it is also valid if
 you want to record caption-unavailable candidates for coverage analysis. The
 command writes:
