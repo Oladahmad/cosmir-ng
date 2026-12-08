@@ -1,0 +1,74 @@
+{
+  "English / Pidgin / Native": {
+    "languages_present": ["English", "Nigerian Pidgin", "Other Nigerian language (unspecified)"],
+    "requires_review": true
+  },
+  "English/Pigin": {
+    "languages_present": ["English", "Nigerian Pidgin"],
+    "requires_review": false
+  },
+  "Yoruba": {
+    "languages_present": ["Yoruba"],
+    "requires_review": false
+  },
+  "English/Yoruba/Pidgin": {
+    "languages_present": ["English", "Yoruba", "Nigerian Pidgin"],
+    "requires_review": false
+  },
+  "English / Native": {
+    "languages_present": ["English", "Other Nigerian language (unspecified)"],
+    "requires_review": true
+  },
+  "English / Yoruba": {
+    "languages_present": ["English", "Yoruba"],
+    "requires_review": false
+  },
+  "English": {
+    "languages_present": ["English"],
+    "requires_review": false
+  },
+  "Pidgin/English": {
+    "languages_present": ["Nigerian Pidgin", "English"],
+    "requires_review": false
+  },
+  "Pigin English": {
+    "languages_present": ["Nigerian Pidgin", "English"],
+    "requires_review": false
+  },
+  "English/Pigin/Igbo": {
+    "languages_present": ["English", "Nigerian Pidgin", "Igbo"],
+    "requires_review": false
+  },
+  "Yoruba / English / Native": {
+    "languages_present": ["Yoruba", "English", "Other Nigerian language (unspecified)"],
+    "requires_review": true
+  },
+  "English/Edo": {
+    "languages_present": ["English", "Edo"],
+    "requires_review": false
+  },
+  "English / Igbo": {
+    "languages_present": ["English", "Igbo"],
+    "requires_review": false
+  },
+  "Yoruba&Pidgin": {
+    "languages_present": ["Yoruba", "Nigerian Pidgin"],
+    "requires_review": false
+  },
+  "yoruba": {
+    "languages_present": ["Yoruba"],
+    "requires_review": false
+  },
+  "Engish": {
+    "languages_present": ["English"],
+    "requires_review": false
+  },
+  "English / Hausa": {
+    "languages_present": ["English", "Hausa"],
+    "requires_review": false
+  },
+  "Yoruba/English": {
+    "languages_present": ["Yoruba", "English"],
+    "requires_review": false
+  }
+}
