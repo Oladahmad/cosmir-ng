@@ -70,15 +70,14 @@ prove actual within-song code switching. Therefore this phase does not populate
 
 ## Potential duplicates and repeated sources
 
-Artist-title normalisation found 202 rows in four duplicate-candidate groups.
+The initial artist-title summary contained an aggregation defect. Phase 2
+recomputed it with the reusable normalisation function and supersedes the
+earlier figures: 164 rows occur in 74 artist-title duplicate-candidate groups.
 They are review flags, not deletion instructions.
 
-| Artist | Title | Records |
-| --- | --- | ---: |
-| Pasuma | Whyne Am | 110 |
-| Wizkid | Essence | 64 |
-| Davido ft Chris Brown | Blow My Mind | 15 |
-| CKay | Watawi | 13 |
+The duplicate groups include many small repeated artist-title combinations;
+the largest individual group contains four rows. See the restricted Phase 2
+duplicate review queue for complete group membership.
 
 There are 74 repeated non-empty source values covering 243 rows, plus one
 missing source value. A repeated artist or source URL does not by itself prove
